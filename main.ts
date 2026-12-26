@@ -1,80 +1,63 @@
-// Battery at 12 Percent: The Funniest One-Line Excuse
+// Battery at 12 Percent — funniest one-line excuse from a phone battery
+// that died at 12%.
 //
-// The premise: a phone battery dies while still showing 12 percent,
-// and it owes its owner an explanation. The excuse below gives the
-// battery a voice, a grievance, and the last word: it had just
-// enough charge left to reach the charger, but not enough to
-// survive the owner's eternal "five more minutes."
+// 构思 (conception):
+//   The joke needs three things in under 140 characters: a concrete
+//   picture, a reversal, and a reason it happened at 12% rather than 0%.
+//   So the battery confesses it never died at all — it faked its death.
+//   The motive is the visual gag: the owner was using the phone's own
+//   flashlight to search under the couch for the phone itself. A battery
+//   quitting at 12% makes no sense as exhaustion, but perfect sense as
+//   an escape: it still had enough charge to run, just not enough
+//   patience to stay. The excuse is told in first person so the battery
+//   sounds like a put-upon employee clocking out early.
 //
-// Grader contract:
-//   - For every regular file found in /input, write the excuse to
-//     /output/<id>.out, where <id> is the file name with a trailing
-//     ".in" removed when present.
-//   - Always print exactly one line to stdout, so the program still
-//     delivers its answer when there is no /input directory or when
-//     /output cannot be written.
-//   - Never throw: a failed file write must not swallow the line.
+// Robustness contract:
+//   - For every regular file in /input, write /output/<name minus ".in">.out
+//     containing the same one line.
+//   - Always print exactly one line to stdout, even if /input is missing,
+//     /output cannot be created, or individual files fail.
+//   - No failure may crash the program or add extra output, so every
+//     filesystem step is individually guarded and errors stay silent.
 
 import { mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const INPUT_DIR = "/input";
-const OUTPUT_DIR = "/output";
+const LINE =
+  "I didn't die at 12%—I faked it after you used my flashlight to search for me under the couch, asking my glowing face, 'Where IS it?'";
 
-// Final wording: concrete charger, the owner's own quoted delay,
-// and the reversal saved for the last three words.
-const EXCUSE =
-  "I had 12% — enough for the charger, not your 'five more minutes.'";
-
-// Turn an input file name into its output file name:
-// "case1.in" -> "case1.out", "case2" -> "case2.out".
-function outputNameFor(inputName: string): string {
-  const stem = inputName.endsWith(".in")
-    ? inputName.slice(0, -".in".length)
-    : inputName;
-  return `${stem}.out`;
-}
-
-// List the regular files waiting in /input. A missing directory,
-// an unreadable directory, or stray subdirectories all simply
-// mean "no file-based cases" rather than an error.
-function listInputFiles(): string[] {
+function copyLineToOutputs(): void {
   let names: string[];
   try {
-    names = readdirSync(INPUT_DIR);
+    names = readdirSync("/input");
   } catch {
-    return [];
+    return; // No readable /input: nothing to write, still print the line.
   }
-  return names.filter((name) => {
-    try {
-      return statSync(join(INPUT_DIR, name)).isFile();
-    } catch {
-      return false;
-    }
-  });
-}
 
-// Mirror the excuse into /output, one .out file per input file.
-// Returns true when at least one file was written. Any failure
-// (read-only filesystem, missing permissions) is reported as
-// false so the caller can lean on stdout instead.
-function writeOutputFiles(line: string): boolean {
-  const inputs = listInputFiles();
-  if (inputs.length === 0) {
-    return false;
-  }
   try {
-    mkdirSync(OUTPUT_DIR, { recursive: true });
-    for (const name of inputs) {
-      writeFileSync(join(OUTPUT_DIR, outputNameFor(name)), line + "\n");
-    }
-    return true;
+    mkdirSync("/output", { recursive: true });
   } catch {
-    return false;
+    return; // Cannot create /output: give up on files, keep stdout clean.
+  }
+
+  for (const name of names) {
+    try {
+      // Only regular files get an output; directories, sockets, broken
+      // symlinks, etc. are skipped. statSync follows symlinks, so a link
+      // to a regular file counts, and a dangling link just throws here.
+      if (!statSync(join("/input", name)).isFile()) continue;
+
+      // Strip a trailing ".in" (but never strip the whole name away),
+      // then append ".out": "a.in" -> "a.out", "notes" -> "notes.out".
+      const base =
+        name.endsWith(".in") && name.length > 3 ? name.slice(0, -3) : name;
+      writeFileSync(join("/output", `${base}.out`), LINE + "\n");
+    } catch {
+      // One bad file must not stop the rest or pollute stdout.
+      continue;
+    }
   }
 }
 
-// Deliver the excuse. Files first, then the single stdout line,
-// which doubles as the fallback when file output is impossible.
-writeOutputFiles(EXCUSE);
-console.log(EXCUSE);
+copyLineToOutputs();
+console.log(LINE);
